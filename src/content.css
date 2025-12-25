@@ -1,0 +1,228 @@
+/**
+ * Claude Tasks Runner - Content Styles
+ * Matches Claude's design language: clean, minimal, warm orange accent
+ */
+
+/* Variables */
+:root {
+  --claude-primary: #da7756;
+  --claude-primary-hover: #c56a4a;
+  --claude-primary-light: #fdf4f1;
+  --claude-success: #10b981;
+  --claude-error: #ef4444;
+  --claude-text: #1a1a1a;
+  --claude-text-secondary: #6b7280;
+  --claude-bg: #ffffff;
+  --claude-border: #e5e7eb;
+  --claude-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --claude-shadow-lg: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --claude-radius: 8px;
+  --claude-radius-sm: 6px;
+  --claude-transition: 150ms ease;
+}
+
+/* Button Wrapper */
+.claude-btn-wrapper {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  position: relative;
+}
+
+/* Main Claude Button */
+.claude-task-runner-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--claude-radius-sm);
+  background-color: var(--claude-primary);
+  color: white;
+  cursor: pointer;
+  transition: all var(--claude-transition);
+  box-shadow: var(--claude-shadow);
+  opacity: 0.9;
+}
+
+.claude-task-runner-btn:hover {
+  background-color: var(--claude-primary-hover);
+  opacity: 1;
+  transform: scale(1.05);
+  box-shadow: var(--claude-shadow-lg);
+}
+
+.claude-task-runner-btn:active {
+  transform: scale(0.98);
+}
+
+.claude-task-runner-btn:focus {
+  outline: 2px solid var(--claude-primary);
+  outline-offset: 2px;
+}
+
+.claude-task-runner-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Loading State */
+.claude-task-runner-btn.claude-btn-loading {
+  background-color: var(--claude-primary-light);
+  color: var(--claude-primary);
+  pointer-events: none;
+}
+
+.claude-spinner {
+  animation: claude-spin 1s linear infinite;
+}
+
+@keyframes claude-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Success State */
+.claude-task-runner-btn.claude-btn-success {
+  background-color: var(--claude-success);
+}
+
+/* Error State */
+.claude-task-runner-btn.claude-btn-error {
+  background-color: var(--claude-error);
+}
+
+/* Notification Toast */
+.claude-notification {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background-color: var(--claude-bg);
+  border: 1px solid var(--claude-border);
+  border-radius: var(--claude-radius);
+  box-shadow: var(--claude-shadow-lg);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  color: var(--claude-text);
+  z-index: 10000;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 300ms ease;
+}
+
+.claude-notification-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.claude-notification-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--claude-primary-light);
+  color: var(--claude-primary);
+}
+
+.claude-notification-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.claude-notification-message {
+  flex: 1;
+}
+
+/* Notification Types */
+.claude-notification-success {
+  border-left: 3px solid var(--claude-success);
+}
+
+.claude-notification-success .claude-notification-icon {
+  background-color: #d1fae5;
+  color: var(--claude-success);
+}
+
+.claude-notification-error {
+  border-left: 3px solid var(--claude-error);
+}
+
+.claude-notification-error .claude-notification-icon {
+  background-color: #fee2e2;
+  color: var(--claude-error);
+}
+
+.claude-notification-info {
+  border-left: 3px solid var(--claude-primary);
+}
+
+/* Hover tooltip */
+.claude-task-runner-btn::before {
+  content: 'Run with Claude Code';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  background-color: var(--claude-text);
+  color: white;
+  font-size: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  white-space: nowrap;
+  border-radius: var(--claude-radius-sm);
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--claude-transition);
+  pointer-events: none;
+  margin-bottom: 4px;
+}
+
+.claude-task-runner-btn::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: var(--claude-text);
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--claude-transition);
+  pointer-events: none;
+}
+
+.claude-task-runner-btn:hover::before,
+.claude-task-runner-btn:hover::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --claude-bg: #1f2937;
+    --claude-text: #f9fafb;
+    --claude-text-secondary: #9ca3af;
+    --claude-border: #374151;
+    --claude-primary-light: #3d2a24;
+  }
+}
+
+/* High contrast mode support */
+@media (forced-colors: active) {
+  .claude-task-runner-btn {
+    border: 2px solid currentColor;
+  }
+}
