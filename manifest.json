@@ -6,7 +6,9 @@
   "permissions": [
     "activeTab",
     "storage",
-    "clipboardWrite"
+    "clipboardWrite",
+    "nativeMessaging",
+    "scripting"
   ],
   "host_permissions": [
     "https://tasks.google.com/*",

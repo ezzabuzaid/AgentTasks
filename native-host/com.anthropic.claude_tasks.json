@@ -1,0 +1,9 @@
+{
+  "name": "com.anthropic.claude_tasks",
+  "description": "Claude Tasks Runner - Native messaging host for Claude Code integration",
+  "path": "/usr/local/bin/claude-tasks-host",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://EXTENSION_ID_PLACEHOLDER/"
+  ]
+}

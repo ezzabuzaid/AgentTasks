@@ -29,9 +29,47 @@
   const processedTasks = new WeakSet();
 
   /**
+   * Get the current task list name
+   */
+  function getTaskListName() {
+    // Try multiple selectors for task list name
+    const selectors = [
+      '[data-list-name]',
+      '.list-title',
+      '[role="heading"]',
+      'h1',
+      '[data-testid="list-title"]'
+    ];
+
+    for (const selector of selectors) {
+      const el = document.querySelector(selector);
+      if (el) {
+        const name = el.textContent?.trim() || el.getAttribute('data-list-name');
+        if (name && name !== 'Tasks') {
+          return name;
+        }
+      }
+    }
+
+    // Try to get from URL or page title
+    const urlMatch = window.location.href.match(/list\/([^/]+)/);
+    if (urlMatch) {
+      return decodeURIComponent(urlMatch[1]);
+    }
+
+    // Fallback to document title
+    const title = document.title.replace(' - Google Tasks', '').trim();
+    if (title && title !== 'Google Tasks') {
+      return title;
+    }
+
+    return 'My Tasks';
+  }
+
+  /**
    * Create the Claude run button element
    */
-  function createClaudeButton(taskData) {
+  function createClaudeButton(taskElement) {
     const button = document.createElement('button');
     button.className = 'claude-task-runner-btn';
     button.innerHTML = CLAUDE_ICON_SVG;
@@ -42,6 +80,8 @@
     button.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+
+      const taskData = extractTaskData(taskElement);
       handleTaskRun(taskData, button);
     });
 
@@ -55,7 +95,8 @@
     const data = {
       title: '',
       subtasks: [],
-      notes: ''
+      notes: '',
+      taskListName: getTaskListName()
     };
 
     // Try multiple selectors for Google Tasks (handles different views)
@@ -83,19 +124,12 @@
       data.title = textContent.split('\n')[0].trim();
     }
 
-    // Extract subtasks
-    const subtaskSelectors = [
-      '[data-is-subtask="true"]',
-      '.subtask-item',
-      '[role="treeitem"][aria-level="2"]',
-      '.tasks-subtask'
-    ];
-
-    // Look for subtasks within or near the task
+    // Extract subtasks - look for nested items
     const parentContainer = taskElement.closest('[role="tree"]') || taskElement.parentElement;
     if (parentContainer) {
       const allItems = parentContainer.querySelectorAll('[role="treeitem"]');
       let foundMainTask = false;
+      let mainTaskLevel = taskElement.getAttribute('aria-level') || '1';
 
       for (const item of allItems) {
         if (item === taskElement) {
@@ -104,15 +138,16 @@
         }
 
         if (foundMainTask) {
-          // Check if this is a subtask (usually indented or has aria-level > 1)
-          const level = item.getAttribute('aria-level');
-          if (level && parseInt(level) > 1) {
-            const subtaskTitle = item.textContent.trim().split('\n')[0];
-            if (subtaskTitle) {
-              data.subtasks.push(subtaskTitle);
+          // Check if this is a subtask (level > main task level)
+          const level = item.getAttribute('aria-level') || '1';
+          if (parseInt(level) > parseInt(mainTaskLevel)) {
+            // This is a subtask
+            const subtaskText = item.textContent.trim().split('\n')[0];
+            if (subtaskText && !item.querySelector('[data-claude-runner]')) {
+              data.subtasks.push(subtaskText);
             }
           } else {
-            // We've hit another main task, stop collecting
+            // We've hit another main-level task, stop collecting
             break;
           }
         }
@@ -138,27 +173,35 @@
       // Format the task for Claude Code
       const prompt = formatTaskForClaude(taskData);
 
-      // Copy to clipboard
-      await navigator.clipboard.writeText(prompt);
-
-      // Show success feedback
-      showNotification('Task copied! Paste in Claude Code to run.', 'success');
-
-      // Also send to background script for potential native messaging
-      chrome.runtime.sendMessage({
+      // Send to background script for native messaging
+      const response = await chrome.runtime.sendMessage({
         type: 'RUN_TASK',
         task: taskData,
+        taskListName: taskData.taskListName,
         prompt: prompt
       });
 
-      // Success state
-      button.classList.remove('claude-btn-loading');
-      button.classList.add('claude-btn-success');
-      button.innerHTML = `
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      `;
+      if (response.success) {
+        if (response.fallback) {
+          // Native host not available, copy to clipboard
+          await navigator.clipboard.writeText(prompt);
+          showNotification('Task copied! Paste in Claude Code to run.', 'success');
+        } else {
+          // Native host handled it
+          showNotification(`Task sent to Claude Code in "${taskData.taskListName}"`, 'success');
+        }
+
+        // Success state
+        button.classList.remove('claude-btn-loading');
+        button.classList.add('claude-btn-success');
+        button.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `;
+      } else {
+        throw new Error(response.error || 'Unknown error');
+      }
 
       // Reset after delay
       setTimeout(() => {
@@ -168,10 +211,31 @@
 
     } catch (error) {
       console.error('Claude Tasks Runner: Error', error);
-      showNotification('Failed to copy task. Please try again.', 'error');
 
-      button.classList.remove('claude-btn-loading');
-      button.innerHTML = CLAUDE_ICON_SVG;
+      // Try clipboard fallback
+      try {
+        const prompt = formatTaskForClaude(taskData);
+        await navigator.clipboard.writeText(prompt);
+        showNotification('Task copied! Paste in Claude Code to run.', 'success');
+
+        button.classList.remove('claude-btn-loading');
+        button.classList.add('claude-btn-success');
+        button.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `;
+
+        setTimeout(() => {
+          button.classList.remove('claude-btn-success');
+          button.innerHTML = CLAUDE_ICON_SVG;
+        }, 2000);
+
+      } catch (clipboardError) {
+        showNotification('Failed to run task. Please try again.', 'error');
+        button.classList.remove('claude-btn-loading');
+        button.innerHTML = CLAUDE_ICON_SVG;
+      }
     }
   }
 
@@ -180,6 +244,10 @@
    */
   function formatTaskForClaude(taskData) {
     let prompt = `# Task: ${taskData.title}\n\n`;
+
+    if (taskData.taskListName && taskData.taskListName !== 'My Tasks') {
+      prompt += `**Project:** ${taskData.taskListName}\n\n`;
+    }
 
     if (taskData.subtasks.length > 0) {
       prompt += `## Steps:\n`;
@@ -236,7 +304,7 @@
     // Selectors for task items in Google Tasks
     const taskSelectors = [
       '[role="treeitem"][aria-level="1"]',
-      '[role="treeitem"]:not([aria-level="2"])',
+      '[role="treeitem"]:not([aria-level="2"]):not([aria-level="3"])',
       '.tasks-task',
       '[data-taskid]',
       '.task-item'
@@ -251,7 +319,7 @@
           return;
         }
 
-        // Skip if it's a subtask
+        // Skip if it's a subtask (level > 1)
         const level = taskElement.getAttribute('aria-level');
         if (level && parseInt(level) > 1) {
           return;
@@ -265,12 +333,9 @@
         // Find a suitable place to inject the button
         const targetContainer = findButtonContainer(taskElement);
         if (targetContainer) {
-          const taskData = extractTaskData(taskElement);
-          if (taskData.title) {
-            const button = createClaudeButton(taskData);
-            targetContainer.appendChild(button);
-            processedTasks.add(taskElement);
-          }
+          const button = createClaudeButton(taskElement);
+          targetContainer.appendChild(button);
+          processedTasks.add(taskElement);
         }
       });
     }
